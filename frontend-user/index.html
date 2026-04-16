@@ -15,6 +15,10 @@
         <div id="top-bar">
             <h1>🔮 塔罗抽卡</h1>
             <div id="mode-switch">
+                <button id="btn-single" class="draw-mode-btn active">🎴 单张抽卡</button>
+                <button id="btn-three-spread" class="draw-mode-btn">📜 三牌阵</button>
+            </div>
+            <div id="mode-switch">
                 <button id="btn-mouse" class="mode-btn active">🖱️ 鼠标模式</button>
                 <button id="btn-gesture" class="mode-btn">✋ 手势模式</button>
             </div>
@@ -41,9 +45,23 @@
         <div id="card-info" class="hidden">
             <div id="card-info-content">
                 <h2 id="card-name"></h2>
+                <div id="card-position"></div>
                 <div id="card-orientation"></div>
                 <p id="card-meaning"></p>
                 <button id="btn-next">抽下一张</button>
+            </div>
+        </div>
+        
+        <!-- 三牌阵信息面板 -->
+        <div id="spread-info" class="hidden">
+            <div id="spread-info-content">
+                <h2>✨ 三牌阵解读</h2>
+                <div id="spread-cards"></div>
+                <div id="spread-summary">
+                    <h3>综合解读</h3>
+                    <p id="spread-meaning"></p>
+                </div>
+                <button id="btn-new-spread">开始新的抽卡</button>
             </div>
         </div>
         
@@ -83,6 +101,7 @@
     <script src="js/ParticleSystem.js"></script>
     <script src="js/HandTracker.js"></script>
     <script src="js/CardManager.js"></script>
+    <script src="js/ThreeCardSpread.js"></script>
     <script src="js/TarotGame.js"></script>
     <script src="js/main.js"></script>
 </body>

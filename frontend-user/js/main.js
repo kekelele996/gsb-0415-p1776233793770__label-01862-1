@@ -23,6 +23,20 @@ document.addEventListener('DOMContentLoaded', async () => {
         `;
     }
 
+    // 绑定抽卡模式切换按钮
+    document.getElementById('btn-single').addEventListener('click', () => {
+        game.setDrawMode('single');
+    });
+
+    document.getElementById('btn-three-spread').addEventListener('click', () => {
+        game.setDrawMode('threeCardSpread');
+    });
+
+    // 绑定新三牌阵按钮
+    document.getElementById('btn-new-spread').addEventListener('click', () => {
+        game.onNextCard();
+    });
+
     // 全局访问（调试用）
     window.tarotGame = game;
 });
