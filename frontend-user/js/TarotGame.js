@@ -9,9 +9,11 @@ class TarotGame {
         this.cardManager = null;
         this.particleSystem = null;
         this.handTracker = null;
+        this.spreadManager = null;
         
         this.mode = 'mouse'; // 'mouse' | 'gesture'
-        this.state = 'idle'; // 'idle' | 'ready' | 'grabbing' | 'showing' | 'confirmed'
+        this.drawMode = 'single'; // 'single' | 'three-spread'
+        this.state = 'idle'; // 'idle' | 'ready' | 'grabbing' | 'showing' | 'confirmed' | 'spread-drawing'
         
         this.raycaster = new THREE.Raycaster();
         this.mouse = new THREE.Vector2();
@@ -24,7 +26,6 @@ class TarotGame {
         this.isHovering = false;
         this.animationMixer = null;
         
-        // 手势光标指示器
         this.handCursor = null;
         this.handCursorLight = null;
     }
@@ -39,15 +40,14 @@ class TarotGame {
         this.initHandCursor();
         
         this.cardManager = new CardManager(this.scene);
+        this.spreadManager = new SpreadManager(this.scene, this.cardManager);
         this.particleSystem = new ParticleSystem(this.scene);
         
         this.bindEvents();
         this.animate();
         
-        // 创建初始卡牌
         await this.prepareNextCard();
         
-        // 隐藏加载提示
         document.getElementById('loading').classList.add('hidden');
         
         this.updateUI();
@@ -166,21 +166,20 @@ class TarotGame {
      * 绑定事件
      */
     bindEvents() {
-        // 窗口大小变化
         window.addEventListener('resize', () => this.onResize());
         
-        // 鼠标事件
         this.renderer.domElement.addEventListener('mousemove', (e) => this.onMouseMove(e));
         this.renderer.domElement.addEventListener('click', (e) => this.onMouseClick(e));
         
-        // 模式切换按钮
         document.getElementById('btn-mouse').addEventListener('click', () => this.setMode('mouse'));
         document.getElementById('btn-gesture').addEventListener('click', () => this.setMode('gesture'));
         
-        // 下一张按钮
-        document.getElementById('btn-next').addEventListener('click', () => this.onNextCard());
+        document.getElementById('btn-single').addEventListener('click', () => this.setDrawMode('single'));
+        document.getElementById('btn-spread').addEventListener('click', () => this.setDrawMode('three-spread'));
         
-        // 历史记录面板切换
+        document.getElementById('btn-next').addEventListener('click', () => this.onNextCard());
+        document.getElementById('btn-confirm-spread').addEventListener('click', () => this.confirmSpread());
+        
         document.getElementById('history-toggle').addEventListener('click', () => {
             document.getElementById('history-content').classList.toggle('hidden');
         });
@@ -286,26 +285,27 @@ class TarotGame {
      * 处理手势
      */
     handleGesture(gesture) {
-        // 记录上一个手势，用于检测手势切换
         const prevGesture = this._prevGesture || 'NONE';
         const gestureChanged = gesture !== prevGesture;
         this._prevGesture = gesture;
         
-        // 确认状态下不需要额外操作，会自动进入下一张
         if (this.state === 'confirmed') {
+            return;
+        }
+        
+        if (this.drawMode === 'three-spread') {
+            this.handleSpreadGesture(gesture, gestureChanged);
             return;
         }
         
         switch (gesture) {
             case 'OPEN':
-                // 张开手掌，进入准备状态（只在手势变化时触发）
                 if (gestureChanged && this.state === 'idle') {
                     this.state = 'ready';
                 }
                 break;
                 
             case 'PINCH':
-                // 捏合，射线命中卡牌后抓取（持续检测，不仅在手势变化时）
                 if ((this.state === 'ready' || this.state === 'idle') && this.cardManager.cardMesh) {
                     this.raycaster.setFromCamera(this.mouse, this.camera);
                     const intersects = this.raycaster.intersectObject(this.cardManager.cardMesh);
@@ -317,23 +317,45 @@ class TarotGame {
                 break;
                 
             case 'FIST':
-                // 握拳，确认抽卡（只在手势变化时触发）
                 if (gestureChanged && (this.state === 'grabbing' || this.state === 'showing')) {
                     this.confirmCard();
                 }
                 break;
                 
             case 'POINT':
-                // 食指指向，悬停高亮并停止惯性
                 if (this.cardManager.cardMesh) {
                     this.highlightCard(true);
-                    // 停止惯性：立即将卡牌速度归零
                     this._cardVelocity = { x: 0, y: 0 };
                 }
                 break;
                 
             default:
                 this.highlightCard(false);
+                break;
+        }
+    }
+
+    /**
+     * 处理三牌阵模式下的手势
+     */
+    handleSpreadGesture(gesture, gestureChanged) {
+        const currentMesh = this.spreadManager.getCurrentCardMesh();
+        
+        switch (gesture) {
+            case 'PINCH':
+                if (currentMesh && this.spreadManager.canDrawNext()) {
+                    this.raycaster.setFromCamera(this.mouse, this.camera);
+                    const intersects = this.raycaster.intersectObject(currentMesh);
+                    if (intersects.length > 0) {
+                        this.drawNextSpreadCard();
+                    }
+                }
+                break;
+                
+            case 'FIST':
+                if (gestureChanged && this.spreadManager.isSpreadComplete) {
+                    this.confirmSpread();
+                }
                 break;
         }
     }
@@ -438,6 +460,11 @@ class TarotGame {
         
         this.raycaster.setFromCamera(this.mouse, this.camera);
         
+        if (this.drawMode === 'three-spread') {
+            this.handleSpreadClick();
+            return;
+        }
+        
         if (this.cardManager.cardMesh) {
             const intersects = this.raycaster.intersectObject(this.cardManager.cardMesh);
             
@@ -452,9 +479,34 @@ class TarotGame {
     }
 
     /**
+     * 处理三牌阵模式下的点击
+     */
+    handleSpreadClick() {
+        const currentMesh = this.spreadManager.getCurrentCardMesh();
+        if (!currentMesh) return;
+        
+        const intersects = this.raycaster.intersectObject(currentMesh);
+        if (intersects.length > 0) {
+            if (this.spreadManager.canDrawNext()) {
+                this.drawNextSpreadCard();
+            } else if (this.spreadManager.isSpreadComplete) {
+                this.confirmSpread();
+            }
+        }
+    }
+
+    /**
      * 准备下一张卡牌
      */
     async prepareNextCard() {
+        if (this.drawMode === 'three-spread') {
+            await this.spreadManager.initSpread();
+            this.state = 'spread-drawing';
+            this.showHint(this.spreadManager.getProgressText());
+            this.updateSpreadUI();
+            return;
+        }
+        
         const card = await this.cardManager.drawCard();
         
         if (!card) {
@@ -465,12 +517,10 @@ class TarotGame {
         this.cardManager.createCardMesh(card, true);
         this.cardManager.cardMesh.position.copy(this.cardIdlePosition);
         
-        // 添加轻微浮动动画
         this.cardFloatAnimation();
         
-        // 重置状态
         this.state = 'idle';
-        this._prevGesture = null; // 重置手势记录，允许重新开始
+        this._prevGesture = null;
         this._fistForNext = false;
         
         this.updateUI();
@@ -555,22 +605,133 @@ class TarotGame {
         
         const card = this.cardManager.currentCard;
         
-        // 显示卡牌信息
         this.showCardInfo(card);
-        
-        // 添加到历史记录
         this.addToHistory(card);
         
-        // 创建灰烬粒子效果
         this.particleSystem.createAshParticles(this.cardManager.cardMesh, () => {
-            // 粒子效果完成后，自动生成下一张卡牌
             this.autoNextCard();
         });
         
-        // 隐藏卡牌
         this.cardManager.cardMesh.visible = false;
         
         this.showHint('');
+    }
+
+    /**
+     * 抽取三牌阵的下一张卡牌
+     */
+    async drawNextSpreadCard() {
+        if (!this.spreadManager.canDrawNext()) return;
+        
+        const isComplete = await this.spreadManager.drawNextCard();
+        
+        if (isComplete) {
+            await this.spreadManager.flipAllCards();
+            this.showHint('点击确认牌阵');
+            this.updateSpreadUI();
+        } else {
+            this.showHint(this.spreadManager.getProgressText());
+        }
+        
+        this.updateUI();
+    }
+
+    /**
+     * 确认三牌阵
+     */
+    confirmSpread() {
+        if (!this.spreadManager.isSpreadComplete) return;
+        
+        const spreadData = this.spreadManager.confirmSpread();
+        
+        this.showSpreadInfo(spreadData);
+        this.addSpreadToHistory(spreadData);
+        
+        const meshes = this.spreadManager.getAllCardMeshes();
+        this.particleSystem.createMultipleAshParticles(meshes, () => {
+            this.autoNextSpread();
+        });
+        
+        meshes.forEach(mesh => mesh.visible = false);
+        
+        this.showHint('');
+    }
+
+    /**
+     * 自动开始下一个三牌阵
+     */
+    async autoNextSpread() {
+        document.getElementById('spread-info').classList.add('hidden');
+        this.spreadManager.clearSpread();
+        await this.prepareNextCard();
+        
+        this.showHint(this.mode === 'gesture' ? '张开手掌开始抽卡' : '点击卡牌开始抽卡');
+    }
+
+    /**
+     * 显示三牌阵信息
+     */
+    showSpreadInfo(spreadData) {
+        const panel = document.getElementById('spread-info');
+        const cardsContainer = document.getElementById('spread-cards');
+        
+        cardsContainer.innerHTML = spreadData.cards.map(cardData => `
+            <div class="spread-card-item">
+                <div class="spread-card-label">${cardData.position}</div>
+                <div class="spread-card-name">#${cardData.id} ${cardData.name}</div>
+                <div class="spread-card-orient ${cardData.orientation}">
+                    ${cardData.orientation === 'upright' ? '正位' : '逆位'}
+                </div>
+                <div class="spread-card-meaning">${cardData.meaning}</div>
+            </div>
+        `).join('');
+        
+        panel.classList.remove('hidden');
+    }
+
+    /**
+     * 添加三牌阵到历史记录
+     */
+    addSpreadToHistory(spreadData) {
+        const historyPanel = document.getElementById('history-panel');
+        const historyList = document.getElementById('history-list');
+        
+        historyPanel.classList.remove('hidden');
+        
+        const item = document.createElement('div');
+        item.className = 'history-item spread-item';
+        
+        const cardsHtml = spreadData.cards.map(cardData => {
+            const imageUrls = getCardImageUrl(cardData.id);
+            const imageUrl = imageUrls.online || imageUrls.local;
+            return `
+                <div class="spread-mini-card">
+                    <div class="spread-mini-label">${cardData.position}</div>
+                    <img src="${imageUrl}" alt="${cardData.name}" 
+                         class="spread-mini-img ${cardData.orientation === 'reversed' ? 'reversed' : ''}">
+                </div>
+            `;
+        }).join('');
+        
+        item.innerHTML = `
+            <div class="spread-mini-container">
+                ${cardsHtml}
+            </div>
+            <div class="spread-title">🔮 三牌阵 - 过去、现在、未来</div>
+        `;
+        
+        historyList.insertBefore(item, historyList.firstChild);
+    }
+
+    /**
+     * 更新三牌阵UI
+     */
+    updateSpreadUI() {
+        const confirmBtn = document.getElementById('btn-confirm-spread');
+        if (confirmBtn) {
+            confirmBtn.style.display = this.spreadManager.isSpreadComplete ? 'block' : 'none';
+        }
+        this.updateUI();
     }
     
     /**
@@ -593,19 +754,41 @@ class TarotGame {
     }
 
     /**
-     * 下一张卡牌
+     * 设置抽卡模式
      */
-    async onNextCard() {
-        // 隐藏卡牌信息面板
-        document.getElementById('card-info').classList.add('hidden');
+    async setDrawMode(drawMode) {
+        this.drawMode = drawMode;
         
-        // 清理当前卡牌
+        document.getElementById('btn-single').classList.toggle('active', drawMode === 'single');
+        document.getElementById('btn-spread').classList.toggle('active', drawMode === 'three-spread');
+        
+        document.getElementById('card-info').classList.add('hidden');
+        document.getElementById('spread-info').classList.add('hidden');
+        
         if (this.cardManager.cardMesh) {
             this.scene.remove(this.cardManager.cardMesh);
             this.cardManager.cardMesh = null;
         }
+        this.spreadManager.clearSpread();
         
-        // 准备下一张
+        await this.prepareNextCard();
+        
+        this.showHint(this.mode === 'gesture' ? '张开手掌开始抽卡' : '点击卡牌开始抽卡');
+    }
+
+    /**
+     * 下一张卡牌
+     */
+    async onNextCard() {
+        document.getElementById('card-info').classList.add('hidden');
+        document.getElementById('spread-info').classList.add('hidden');
+        
+        if (this.cardManager.cardMesh) {
+            this.scene.remove(this.cardManager.cardMesh);
+            this.cardManager.cardMesh = null;
+        }
+        this.spreadManager.clearSpread();
+        
         await this.prepareNextCard();
         
         this.showHint(this.mode === 'gesture' ? '张开手掌开始抽卡' : '点击卡牌开始抽卡');

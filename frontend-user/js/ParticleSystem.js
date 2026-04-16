@@ -146,6 +146,29 @@ class ParticleSystem {
     }
 
     /**
+     * 从多个卡牌几何体创建灰烬粒子
+     * @param {THREE.Mesh[]} cardMeshes - 卡牌网格数组
+     * @param {Function} onComplete - 完成回调
+     */
+    createMultipleAshParticles(cardMeshes, onComplete) {
+        let completedCount = 0;
+        const totalCount = cardMeshes.length;
+
+        const onParticleComplete = () => {
+            completedCount++;
+            if (completedCount >= totalCount && onComplete) {
+                onComplete();
+            }
+        };
+
+        cardMeshes.forEach((cardMesh, index) => {
+            setTimeout(() => {
+                this.createAshParticles(cardMesh, onParticleComplete);
+            }, index * 100);
+        });
+    }
+
+    /**
      * 更新所有粒子系统
      */
     update(deltaTime) {

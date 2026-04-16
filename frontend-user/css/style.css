@@ -593,6 +593,177 @@ body {
         font-size: 13px;
     }
     
+/* 抽卡模式切换 */
+#draw-mode-switch {
+    display: flex;
+    gap: 8px;
+    margin-left: 12px;
+}
+
+.draw-mode-btn {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 24px;
+    background: rgba(255,255,255,0.1);
+    color: #fff;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    backdrop-filter: blur(10px);
+}
+
+.draw-mode-btn:hover {
+    background: rgba(255,255,255,0.2);
+}
+
+.draw-mode-btn.active {
+    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+    box-shadow: 0 4px 16px rgba(240, 147, 251, 0.4);
+}
+
+/* 三牌阵信息面板 */
+.spread-info {
+    position: absolute;
+    top: 120px;
+    left: 20px;
+    width: 320px;
+    background: rgba(0,0,0,0.8);
+    border-radius: 16px;
+    padding: 20px;
+    z-index: 100;
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.1);
+}
+
+.spread-title {
+    font-size: 18px;
+    font-weight: 600;
+    text-align: center;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.spread-progress {
+    text-align: center;
+    font-size: 15px;
+    color: #f093fb;
+    margin-bottom: 16px;
+    padding: 10px;
+    background: rgba(240, 147, 251, 0.1);
+    border-radius: 10px;
+    font-weight: 500;
+}
+
+.spread-cards {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    margin-bottom: 16px;
+}
+
+.spread-card-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+}
+
+.spread-card-label {
+    font-size: 12px;
+    color: #888;
+    font-weight: 500;
+}
+
+.spread-card-placeholder {
+    width: 80px;
+    height: 116px;
+    border: 2px dashed rgba(255,255,255,0.2);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255,255,255,0.05);
+    transition: all 0.3s ease;
+}
+
+.spread-card-placeholder.filled {
+    border-color: #667eea;
+    background: rgba(102, 126, 234, 0.1);
+}
+
+.spread-card-placeholder.filled i {
+    color: #667eea;
+    font-size: 24px;
+}
+
+.confirm-spread-btn {
+    width: 100%;
+    padding: 14px 24px;
+    border: none;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 4px 16px rgba(102, 126, 234, 0.4);
+}
+
+.confirm-spread-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(102, 126, 234, 0.5);
+}
+
+.confirm-spread-btn:active {
+    transform: translateY(0);
+}
+
+/* 历史记录中的牌阵样式 */
+.history-spread {
+    background: rgba(240, 147, 251, 0.1);
+    border-left: 3px solid #f093fb;
+}
+
+.history-spread .spread-type {
+    font-size: 12px;
+    color: #f093fb;
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+
+.history-spread .spread-cards-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.history-spread .spread-card-entry {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px;
+    background: rgba(0,0,0,0.2);
+    border-radius: 8px;
+}
+
+.history-spread .spread-card-pos {
+    font-size: 11px;
+    color: #888;
+    min-width: 40px;
+}
+
+.history-spread .spread-card-name {
+    flex: 1;
+    font-size: 13px;
+}
+
     #camera-preview {
         width: 150px;
         height: 112px;

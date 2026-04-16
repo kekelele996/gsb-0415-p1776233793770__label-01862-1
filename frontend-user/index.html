@@ -18,6 +18,10 @@
                 <button id="btn-mouse" class="mode-btn active">🖱️ 鼠标模式</button>
                 <button id="btn-gesture" class="mode-btn">✋ 手势模式</button>
             </div>
+            <div id="draw-mode-switch">
+                <button id="btn-single" class="draw-mode-btn active">🎴 单卡模式</button>
+                <button id="btn-spread" class="draw-mode-btn">📜 三牌阵</button>
+            </div>
         </div>
         
         <!-- 手势状态显示 -->
@@ -35,6 +39,14 @@
         <div id="camera-preview" class="hidden">
             <video id="video" autoplay playsinline></video>
             <canvas id="hand-canvas"></canvas>
+        </div>
+        
+        <!-- 三牌阵信息面板 -->
+        <div id="spread-info" class="spread-info hidden">
+            <div class="spread-title">🔮 三牌阵 - 过去·现在·未来</div>
+            <div class="spread-progress" id="spread-progress">抽取第 1 张 - 过去</div>
+            <div class="spread-cards" id="spread-cards"></div>
+            <button id="btn-confirm-spread" class="confirm-spread-btn hidden">✅ 确认牌阵</button>
         </div>
         
         <!-- 卡牌信息面板 -->
@@ -83,6 +95,7 @@
     <script src="js/ParticleSystem.js"></script>
     <script src="js/HandTracker.js"></script>
     <script src="js/CardManager.js"></script>
+    <script src="js/SpreadManager.js"></script>
     <script src="js/TarotGame.js"></script>
     <script src="js/main.js"></script>
 </body>
