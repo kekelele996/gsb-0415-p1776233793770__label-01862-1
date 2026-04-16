@@ -796,8 +796,134 @@ body {
     #hint {
         bottom: 10px;
     }
-    
-    #deck-count {
-        bottom: 10px;
+}
+
+/* ==================== 三牌阵样式 ==================== */
+#btn-confirm-spread,
+#btn-toggle-three-card {
+    padding: 12px 24px;
+    font-size: 14px;
+    margin: 0 8px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border: none;
+    border-radius: 24px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+}
+
+#btn-confirm-spread:hover,
+#btn-toggle-three-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+}
+
+#btn-toggle-three-card.active {
+    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+    box-shadow: 0 4px 15px rgba(245, 87, 108, 0.4);
+}
+
+/* 三牌阵信息展示 */
+.three-cards-container {
+    margin: 20px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.three-card-item {
+    padding: 16px;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 12px;
+    border-left: 4px solid #667eea;
+}
+
+.three-card-item h4 {
+    margin: 0 0 8px 0;
+    font-size: 16px;
+    color: #667eea;
+}
+
+.three-card-item p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.6;
+    opacity: 0.9;
+}
+
+/* 三牌阵历史记录 */
+.three-card-spread-item {
+    padding: 12px;
+}
+
+.three-cards-mini {
+    display: flex;
+    gap: 4px;
+}
+
+.three-cards-mini .card-mini {
+    width: 32px;
+    height: 46px;
+    position: relative;
+}
+
+.three-cards-mini .card-mini-img {
+    width: 100%;
+    height: 100%;
+    border-radius: 4px;
+}
+
+.card-mini-orient {
+    position: absolute;
+    bottom: -2px;
+    right: -2px;
+    font-size: 10px;
+    background: rgba(0, 0, 0, 0.7);
+    padding: 1px 3px;
+    border-radius: 2px;
+}
+
+.card-mini-orient.upright {
+    color: #4ade80;
+}
+
+.card-mini-orient.reversed {
+    color: #f87171;
+}
+
+.three-card-summary {
+    font-size: 12px;
+    opacity: 0.7;
+    margin-top: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 移动端适配三牌阵 */
+@media screen and (max-width: 768px) {
+    #btn-confirm-spread,
+    #btn-toggle-three-card {
+        padding: 10px 20px;
+        font-size: 12px;
+        margin: 0 4px;
     }
+    
+    .three-card-item h4 {
+        font-size: 14px;
+    }
+    
+    .three-card-item p {
+        font-size: 13px;
+    }
+    
+    .three-cards-mini .card-mini {
+        width: 28px;
+        height: 40px;
+    }
+}
+
+#deck-count {
+    bottom: 10px;
 }
