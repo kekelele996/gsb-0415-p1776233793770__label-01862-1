@@ -27,6 +27,10 @@ class TarotGame {
         // 手势光标指示器
         this.handCursor = null;
         this.handCursorLight = null;
+        
+        // 三牌阵模式
+        this.threeCardSpread = null;
+        this.isThreeCardMode = false;
     }
 
     /**
@@ -40,6 +44,7 @@ class TarotGame {
         
         this.cardManager = new CardManager(this.scene);
         this.particleSystem = new ParticleSystem(this.scene);
+        this.threeCardSpread = new ThreeCardSpread(this.scene, this.cardManager);
         
         this.bindEvents();
         this.animate();
@@ -179,6 +184,10 @@ class TarotGame {
         
         // 下一张按钮
         document.getElementById('btn-next').addEventListener('click', () => this.onNextCard());
+        
+        // 三牌阵相关按钮
+        document.getElementById('btn-confirm-spread').addEventListener('click', () => this.confirmThreeCardSpread());
+        document.getElementById('btn-toggle-three-card').addEventListener('click', () => this.toggleThreeCardMode());
         
         // 历史记录面板切换
         document.getElementById('history-toggle').addEventListener('click', () => {
@@ -502,6 +511,26 @@ class TarotGame {
      * 抓取卡牌
      */
     grabCard() {
+        if (this.isThreeCardMode) {
+            const progress = this.threeCardSpread.getProgress();
+            if (progress.current === 0) return;
+            
+            const currentCardData = this.threeCardSpread.cards[progress.current - 1];
+            if (!currentCardData || !currentCardData.mesh) return;
+            
+            this.state = 'grabbing';
+            
+            // 动画：当前卡牌移向相机
+        this.animateCardToPosition(currentCardData.mesh, this.threeCardSpread.showPositions[progress.current - 1], 0.5, () => {
+            this.state = 'showing';
+            // 翻转当前卡牌
+            this.flipCard(currentCardData.mesh);
+        });
+            
+            this.showHint(this.mode === 'gesture' ? '握拳确认抽卡' : '再次点击确认');
+            return;
+        }
+        
         if (!this.cardManager.cardMesh) return;
         
         this.state = 'grabbing';
@@ -516,15 +545,14 @@ class TarotGame {
     }
 
     /**
-     * 翻转卡牌
+     * 将指定卡牌移动到目标位置
+     * @param {THREE.Mesh} mesh - 卡牌网格
+     * @param {THREE.Vector3} targetPosition - 目标位置
+     * @param {number} duration - 动画时长
+     * @param {Function} callback - 完成回调
      */
-    flipCard() {
-        if (!this.cardManager.cardMesh) return;
-        
-        const mesh = this.cardManager.cardMesh;
-        const targetRotation = Math.PI;
-        const duration = 0.8;
-        const startRotation = mesh.rotation.y;
+    animateCardToPosition(mesh, targetPosition, duration, callback) {
+        const startPosition = mesh.position.clone();
         const startTime = this.clock.getElapsedTime();
         
         const animate = () => {
@@ -532,13 +560,12 @@ class TarotGame {
             const progress = Math.min(elapsed / duration, 1);
             const eased = 1 - Math.pow(1 - progress, 3); // easeOutCubic
             
-            mesh.rotation.y = startRotation + (targetRotation - startRotation) * eased;
+            mesh.position.lerpVectors(startPosition, targetPosition, eased);
             
             if (progress < 1) {
                 requestAnimationFrame(animate);
             } else {
-                // 翻牌完成后，应用逆位旋转
-                this.cardManager.applyReversedRotation();
+                callback && callback();
             }
         };
         
@@ -546,9 +573,47 @@ class TarotGame {
     }
 
     /**
+     * 翻转卡牌（重载，支持指定mesh）
+     * @param {THREE.Mesh=} mesh - 可选的卡牌网格，默认使用当前单张卡牌
+     */
+    flipCard(mesh = null) {
+        const targetMesh = mesh || this.cardManager.cardMesh;
+        if (!targetMesh) return;
+        
+        const targetRotation = Math.PI;
+        const duration = 0.8;
+        const startRotation = targetMesh.rotation.y;
+        const startTime = this.clock.getElapsedTime();
+        
+        const animate = () => {
+            const elapsed = this.clock.getElapsedTime() - startTime;
+            const progress = Math.min(elapsed / duration, 1);
+            const eased = 1 - Math.pow(1 - progress, 3); // easeOutCubic
+            
+            targetMesh.rotation.y = startRotation + (targetRotation - startRotation) * eased;
+            
+            if (progress < 1) {
+                requestAnimationFrame(animate);
+            } else if (!mesh) {
+                // 只有单张模式才应用全局逆位旋转
+                this.cardManager.applyReversedRotation();
+            }
+        };
+        
+        animate();
+    }
+
+
+
+    /**
      * 确认抽卡
      */
-    confirmCard() {
+    async confirmCard() {
+        if (this.isThreeCardMode) {
+            await this.confirmThreeCardStep();
+            return;
+        }
+        
         if (!this.cardManager.cardMesh || !this.cardManager.currentCard) return;
         
         this.state = 'confirmed';
@@ -571,6 +636,208 @@ class TarotGame {
         this.cardManager.cardMesh.visible = false;
         
         this.showHint('');
+    }
+
+    /**
+     * 三牌阵模式下的确认步骤
+     */
+    async confirmThreeCardStep() {
+        const progress = this.threeCardSpread.getProgress();
+        
+        if (progress.isCompleted && !this.threeCardSpread.isConfirmed) {
+            // 三张都抽完了，确认整个牌阵
+            await this.confirmThreeCardSpread();
+            return;
+        }
+
+        // 翻转当前抽取的卡牌
+        await this.threeCardSpread.flipCurrentCard();
+        
+        // 显示当前卡牌信息
+        const currentCard = this.threeCardSpread.getCurrentCard();
+        if (currentCard) {
+            const positionNames = ['过去', '现在', '未来'];
+            const currentPosition = positionNames[progress.current - 1];
+            this.showHint(`已抽取${currentPosition}牌：${currentCard.name}`);
+        }
+
+        // 如果还有下一张牌，准备下一张
+        if (!progress.isCompleted) {
+            setTimeout(async () => {
+                await this.threeCardSpread.drawNextCard();
+                const newProgress = this.threeCardSpread.getProgress();
+                const positionNames = ['过去', '现在', '未来'];
+                this.showHint(`请抽取${positionNames[newProgress.current]}牌`);
+            }, 1500);
+        } else {
+            // 三张都抽完了，提示确认
+            this.showHint('三张牌抽取完成，点击确认查看完整牌阵');
+            // 显示确认按钮
+            document.getElementById('btn-confirm-spread').classList.remove('hidden');
+        }
+    }
+
+    /**
+     * 确认整个三牌阵
+     */
+    async confirmThreeCardSpread() {
+        const cards = await this.threeCardSpread.confirmSpread();
+        if (!cards) return;
+
+        this.state = 'confirmed';
+
+        // 翻转所有卡牌
+        await this.threeCardSpread.flipAllCards();
+        
+        // 移到展示位置
+        await this.threeCardSpread.moveAllToShowPosition();
+
+        // 显示三牌阵信息
+        this.showThreeCardSpreadInfo(cards);
+
+        // 添加到历史记录
+        this.addThreeCardSpreadToHistory(cards);
+
+        // 创建灰烬粒子效果（对所有三张牌）
+        const particlePromises = this.threeCardSpread.cards.map(cardData => {
+            return new Promise((resolve) => {
+                if (cardData.mesh) {
+                    this.particleSystem.createAshParticles(cardData.mesh, resolve);
+                    cardData.mesh.visible = false;
+                } else {
+                    resolve();
+                }
+            });
+        });
+
+        await Promise.all(particlePromises);
+
+        // 清理三牌阵
+        this.threeCardSpread.cleanup();
+        this.isThreeCardMode = false;
+
+        // 隐藏确认按钮
+        document.getElementById('btn-confirm-spread').classList.add('hidden');
+
+        // 回到普通模式，准备下一张
+        setTimeout(async () => {
+            document.getElementById('card-info').classList.add('hidden');
+            await this.prepareNextCard();
+            this.showHint(this.mode === 'gesture' ? '张开手掌开始抽卡' : '点击卡牌开始抽卡');
+        }, 2000);
+
+        this.showHint('');
+    }
+
+    /**
+     * 切换三牌阵模式
+     */
+    toggleThreeCardMode() {
+        this.isThreeCardMode = !this.isThreeCardMode;
+        
+        // 更新按钮状态
+        document.getElementById('btn-toggle-three-card').classList.toggle('active', this.isThreeCardMode);
+        
+        if (this.isThreeCardMode) {
+            // 清理当前单张牌
+            if (this.cardManager.cardMesh) {
+                this.scene.remove(this.cardManager.cardMesh);
+                this.cardManager.cardMesh = null;
+            }
+            
+            // 初始化三牌阵
+            this.threeCardSpread.init();
+            
+            // 抽取第一张牌（过去）
+            this.threeCardSpread.drawNextCard();
+            
+            this.showHint('三牌阵模式已开启，请抽取第一张牌（代表过去）');
+        } else {
+            // 清理三牌阵
+            this.threeCardSpread.cleanup();
+            
+            // 回到普通模式
+            this.prepareNextCard();
+            
+            this.showHint('已切换为单抽模式');
+        }
+        
+        this.updateUI();
+    }
+
+    /**
+     * 显示三牌阵信息
+     * @param {Array<Object>} cards - 三张牌数组，顺序：过去、现在、未来
+     */
+    showThreeCardSpreadInfo(cards) {
+        const cardInfoPanel = document.getElementById('card-info');
+        const positionNames = ['过去', '现在', '未来'];
+        
+        let infoHtml = `
+            <h3>三牌阵解读</h3>
+            <div class="three-cards-container">
+        `;
+        
+        cards.forEach((card, index) => {
+            const orientation = card.orientation === 'upright' ? '正位' : '逆位';
+            infoHtml += `
+                <div class="three-card-item">
+                    <h4>${positionNames[index]}: ${card.name} (${orientation})</h4>
+                    <p>${card.meaning}</p>
+                </div>
+            `;
+        });
+        
+        infoHtml += `</div>`;
+        
+        document.getElementById('card-name').textContent = '三牌阵解读';
+        document.getElementById('card-orientation').innerHTML = infoHtml;
+        document.getElementById('card-meaning').textContent = '';
+        
+        cardInfoPanel.classList.remove('hidden');
+    }
+
+    /**
+     * 添加三牌阵到历史记录
+     * @param {Array<Object>} cards - 三张牌数组
+     */
+    addThreeCardSpreadToHistory(cards) {
+        const historyPanel = document.getElementById('history-panel');
+        const historyList = document.getElementById('history-list');
+        
+        // 显示历史记录面板
+        historyPanel.classList.remove('hidden');
+        
+        const item = document.createElement('div');
+        item.className = 'history-item three-card-spread-item';
+        
+        let cardsHtml = '<div class="three-cards-mini">';
+        cards.forEach(card => {
+            const imageUrls = getCardImageUrl(card.id);
+            const imageUrl = imageUrls.online || imageUrls.local;
+            cardsHtml += `
+                <div class="card-mini">
+                    <img src="${imageUrl}" alt="${card.name}" class="card-mini-img ${card.orientation === 'reversed' ? 'reversed' : ''}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                    <div class="card-mini-inner" style="display: none;">
+                        <span class="card-mini-id">#${card.id}</span>
+                    </div>
+                    <div class="card-mini-orient ${card.orientation}">${card.orientation === 'upright' ? '正' : '逆'}</div>
+                </div>
+            `;
+        });
+        cardsHtml += '</div>';
+        
+        item.innerHTML = `
+            ${cardsHtml}
+            <div class="card-details">
+                <div class="card-title">三牌阵 (过去-现在-未来)</div>
+                <div class="three-card-summary">
+                    ${cards.map(c => c.name).join(' · ')}
+                </div>
+            </div>
+        `;
+        
+        historyList.insertBefore(item, historyList.firstChild);
     }
     
     /**
